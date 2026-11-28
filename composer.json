@@ -1,0 +1,11 @@
+{
+    "name": "julienmayeur/webtrees-story-of-the-day",
+    "type": "webtrees-module",
+    "description": "Feature a person from native webtrees stories and notes each day.",
+    "require": {
+        "php": ">=8.3"
+    },
+    "conflict": {
+        "fisharebest/webtrees": "<2.2.6 || >=2.3.0"
+    }
+}
