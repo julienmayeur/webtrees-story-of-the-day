@@ -15,7 +15,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleCustomTrait;
     use ModuleBlockTrait;
 
-    public function customModuleVersion(): string { return '1.1.0'; }
+    public function customModuleVersion(): string { return '1.2.0'; }
     public function customModuleAuthorName(): string { return 'Julien Mayeur'; }
     public function customModuleSupportUrl(): string { return 'https://github.com/julienmayeur/webtrees-story-of-the-day/issues'; }
 
