@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 // Minimal webtrees doubles for one visible individual with a narrative note.
 namespace Fisharebest\Webtrees\Module {
-    class AbstractModule {}
+    class AbstractModule {
+        public function getBlockSetting(int $id, string $key): string {
+            return ['languages' => '', 'story_body' => 'An authored story.', 'title' => 'Memoir'][$key];
+        }
+    }
     interface ModuleCustomInterface {}
     interface ModuleBlockInterface {}
     trait ModuleCustomTrait {}
@@ -25,20 +29,24 @@ namespace Fisharebest\Webtrees {
     class DB {
         public static function table(string $name): self { return new self(); }
         public function where(...$args): self { return $this; }
-        public function pluck(string $column): array { return ['I1']; }
+        public function pluck(string $column): array { return Registry::$mixed ? ['I1', 'I2'] : ['I1']; }
+        public function orderBy(string $column): self { return $this; }
+        public function get(): array { return [(object) ['xref' => 'I1', 'block_id' => 1]]; }
     }
     class Registry {
+        public static bool $mixed = false;
         public static function container(): self { return new self(); }
         public function get(string $service): self { return $this; }
         public function findByComponent(...$args): self { return $this; }
-        public function contains(callable $predicate): bool { return $predicate($this); }
+        public function contains(callable $predicate): bool { return $predicate($this) || (self::$mixed && $predicate(new class { public function name(): string { return 'stories'; } })); }
         public function name(): string { return 'notes'; }
         public static function individualFactory(): self { return new self(); }
-        public function make(string $xref, Tree $tree): Individual { return new Individual(); }
+        public function make(string $xref, Tree $tree): Individual { return new Individual($xref); }
     }
     class Individual {
+        public function __construct(private string $id) {}
         public function canShow(): bool { return true; }
-        public function fullName(): string { return 'Ada'; }
+        public function fullName(): string { return $this->id === 'I1' ? 'Ada' : 'Ben'; }
         public function url(): string { return '/ada'; }
         public function facts(array $tags): array { return [new NoteFact()]; }
         public function findHighlightedMediaFile(): never { throw new \RuntimeException('Unreadable portrait'); }
@@ -72,5 +80,13 @@ namespace {
     }
     if ($passage->invoke($module, 'Memoir', '<p>First.</p><p>Second.</p>', 9) !== ['Memoir', 'First. Second.']) {
         throw new RuntimeException('An unstructured story must keep its opening.');
+    }
+    \Fisharebest\Webtrees\Registry::$mixed = true;
+    $render = new ReflectionMethod($module, 'renderStory');
+    foreach ([['Ada', 'Memoir'], ['Ben', 'From the notes'], ['Ada', 'From the notes'], ['Ben', 'From the notes'], ['Ada', 'Memoir']] as $day => [$name, $title]) {
+        $card = $render->invoke($module, new \Fisharebest\Webtrees\Tree(), $day);
+        if (!str_contains($card, '>' . $name . '</h2>') || !str_contains($card, '>' . $title . '</h3>')) {
+            throw new RuntimeException('Unexpected person or text on day ' . $day);
+        }
     }
 }
