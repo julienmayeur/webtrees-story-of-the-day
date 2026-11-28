@@ -118,14 +118,14 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
         try {
-            return $this->renderStory($tree);
+            return $this->renderStory($tree, intdiv(time(), 86400));
         } catch (\Throwable $error) {
             error_log('Story of the Day: block unavailable (' . get_class($error) . ')');
             return '';
         }
     }
 
-    private function renderStory(Tree $tree): string
+    private function renderStory(Tree $tree, int $day): string
     {
         $modules = Registry::container()->get(ModuleService::class);
         $tabs = $modules->findByComponent(ModuleTabInterface::class, $tree, Auth::user());
@@ -165,7 +165,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                     $items[] = [$this->getBlockSetting($id, 'title'), $text, $person->url() . '#tab-stories', $id];
                 }
             }
-            if (!$items && $hasNotes) {
+            if ($hasNotes) {
                 foreach ($person->facts(['NOTE']) as $fact) {
                     $target = $fact->target();
                     $text = $fact->value();
@@ -189,7 +189,6 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         if (!$eligible) {
             return '';
         }
-        $day = intdiv(time(), 86400);
         [$person, $items] = $eligible[$day % count($eligible)];
         [$title, $text, $url, $storyId] = $items[intdiv($day, count($eligible)) % count($items)];
         if ($storyId !== null) {
