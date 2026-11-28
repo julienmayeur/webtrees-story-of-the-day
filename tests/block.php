@@ -89,4 +89,20 @@ namespace {
             throw new RuntimeException('Unexpected person or text on day ' . $day);
         }
     }
+    $tree = new \Fisharebest\Webtrees\Tree();
+    $today = $render->invoke($module, $tree, 10, 7, ['route' => '/tree/example']);
+    $next = $render->invoke($module, $tree, 10, 7, ['story_next_7' => '10-1']);
+    if (!str_contains($today, '?route=%2Ftree%2Fexample&amp;story_next_7=10-1#story-of-the-day-7')
+        || !str_contains($next, '>Ben</h2>') || str_contains($next, '>Discover another<')) {
+        throw new RuntimeException('Discovery must preserve the route and stop at the last person.');
+    }
+    foreach (['9-1', '10-2', ['bad']] as $invalid) {
+        if (!str_contains($render->invoke($module, $tree, 10, 7, ['story_next_7' => $invalid]), '>Ada</h2>')) {
+            throw new RuntimeException('Invalid or expired discovery cursor.');
+        }
+    }
+    \Fisharebest\Webtrees\Registry::$mixed = false;
+    if (str_contains($module->getBlock($tree, 7, 'tree'), '>Discover another<')) {
+        throw new RuntimeException('A single person must not show a discovery link.');
+    }
 }
