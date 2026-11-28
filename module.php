@@ -15,6 +15,10 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleCustomTrait;
     use ModuleBlockTrait;
 
+    public function customModuleVersion(): string { return '1.0.1'; }
+    public function customModuleAuthorName(): string { return 'Julien Mayeur'; }
+    public function customModuleSupportUrl(): string { return 'https://github.com/julienmayeur/webtrees-story-of-the-day/issues'; }
+
     public function customTranslations(string $language): array
     {
         $keys = ['Story of the day', 'Discover a person through their stories and notes.', 'Read more', 'Relationship to me', 'From the notes'];
