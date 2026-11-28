@@ -45,7 +45,61 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
 
+    private function thumbnail(?\Fisharebest\Webtrees\MediaFile $file): string
+    {
+        if (!$file || !$file->media()->canShow() || $file->isExternal() || !$file->isImage() || !$file->fileExists()) {
+            return '';
+        }
+
+        return $file->displayImage(80, 80, 'crop', ['class' => 'rounded', 'width' => 80, 'height' => 80]);
+    }
+
+    private function storyPhoto(string $html, Tree $tree): string
+    {
+        if (stripos($html, '<img') === false) {
+            return '';
+        }
+
+        $doc = new \DOMDocument();
+        $doc->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        foreach ($doc->getElementsByTagName('img') as $img) {
+            $query = parse_url($img->getAttribute('src'), PHP_URL_QUERY);
+            if (!is_string($query)) {
+                continue;
+            }
+            parse_str($query, $params);
+            if (!is_string($params['xref'] ?? null) || !is_string($params['fact_id'] ?? null)) {
+                continue;
+            }
+            // Resolve the native thumbnail against visible media in the selected tree.
+            // Never embed or fetch the URL supplied by the story.
+            $media = Registry::mediaFactory()->make($params['xref'], $tree);
+            if (!$media || !$media->canShow()) {
+                continue;
+            }
+            foreach ($media->mediaFiles() as $file) {
+                if ($file->factId() === $params['fact_id']) {
+                    $photo = $this->thumbnail($file);
+                    if ($photo !== '') {
+                        return $photo;
+                    }
+                }
+            }
+        }
+        return '';
+    }
+
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
+    {
+        try {
+            return $this->renderStory($tree);
+        } catch (\Throwable $error) {
+            error_log('Story of the Day: block unavailable (' . get_class($error) . ')');
+            return '';
+        }
+    }
+
+    private function renderStory(Tree $tree): string
     {
         $modules = Registry::container()->get(ModuleService::class);
         $tabs = $modules->findByComponent(ModuleTabInterface::class, $tree, Auth::user());
@@ -82,7 +136,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             foreach ($ids as $id) {
                 $text = $this->plainText($this->getBlockSetting($id, 'story_body'));
                 if ($text !== '') {
-                    $items[] = [$this->getBlockSetting($id, 'title'), $text, $person->url() . '#tab-stories'];
+                    $items[] = [$this->getBlockSetting($id, 'title'), $text, $person->url() . '#tab-stories', $id];
                 }
             }
             if (!$items && $hasNotes) {
@@ -98,7 +152,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                     }
                     $text = $this->plainText($text);
                     if (count(explode(' ', $text)) >= 25) {
-                        $items[] = [I18N::translate('From the notes'), $text, $url];
+                        $items[] = [I18N::translate('From the notes'), $text, $url, null];
                     }
                 }
             }
@@ -111,12 +165,34 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         }
         $day = intdiv(time(), 86400);
         [$person, $items] = $eligible[$day % count($eligible)];
-        [$title, $text, $url] = $items[intdiv($day, count($eligible)) % count($items)];
+        [$title, $text, $url, $storyId] = $items[intdiv($day, count($eligible)) % count($items)];
         $words = explode(' ', $text);
-        $excerpt = implode(' ', array_slice($words, 0, 65)) . (count($words) > 65 ? '…' : '');
+        $excerpt = implode(' ', array_slice($words, 0, 45));
+        if (count($words) > 45 && !preg_match('/[.!?。！？][”»")]*$/u', $excerpt)) {
+            $excerpt = preg_match('/^(.+[.!?。！？][”»")]*)(?=\s)/u', $excerpt, $match)
+                ? $match[1]
+                : $excerpt . '…';
+        }
         // Text fragments can locate the passage even when several entries share one tab.
         $url .= (str_contains($url, '#') ? '' : '#') . ':~:text=' . rawurlencode(implode(' ', array_slice($words, 0, 8)));
-        $photo = $person->findHighlightedMediaFile()?->displayImage(112, 112, 'contain', ['class' => 'rounded mb-2']) ?? '';
+        $photo = '';
+        try {
+            if ($storyId !== null) {
+                $photo = $this->storyPhoto($this->getBlockSetting($storyId, 'story_body'), $tree);
+            }
+        } catch (\Throwable $error) {
+            error_log('Story of the Day: story image unavailable (' . get_class($error) . ')');
+        }
+        if ($photo === '') {
+            try {
+                $photo = $this->thumbnail($person->findHighlightedMediaFile());
+            } catch (\Throwable $error) {
+                error_log('Story of the Day: portrait unavailable (' . get_class($error) . ')');
+            }
+        }
+        if ($photo !== '') {
+            $photo = '<span class="float-end ms-2 mb-1">' . $photo . '</span>';
+        }
         $links = '<a href="' . e($url) . '">' . e(I18N::translate('Read more')) . '</a>';
         $myXref = $tree->getUserPreference(Auth::user(), UserInterface::PREF_TREE_ACCOUNT_XREF);
         if ($myXref !== '' && $myXref !== $person->xref()) {
@@ -129,8 +205,8 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             }
         }
         return '<article class="card mb-3"><div class="card-body p-4"><small>' . e($this->title())
-            . '</small><div class="mt-2">' . $photo . '</div><h2>' . $person->fullName()
-            . '</h2><h3 class="h5">' . e($title) . '</h3><p class="lead">' . e($excerpt)
+            . '</small><h2 class="mt-2">' . $person->fullName()
+            . '</h2><h3 class="h5">' . e($title) . '</h3><p class="lead clearfix">' . $photo . e($excerpt)
             . '</p>' . $links . '</div></article>';
     }
 };
