@@ -21,13 +21,13 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     public function customTranslations(string $language): array
     {
-        $keys = ['Story of the day', 'Discover a person through their stories and notes.', 'Read more', 'Relationship to me', 'From the notes'];
+        $keys = ['Story of the day', 'Discover a person through their stories and notes.', 'Read more', 'Relationship to me', 'From the notes', 'Discover another'];
         $labels = match (strtolower(substr($language, 0, 2))) {
-            'fr' => ['Histoire du jour', 'Découvrez une personne à travers ses histoires et ses notes.', 'Lire la suite', 'Voir mon lien de parenté', 'Extrait des notes'],
-            'de' => ['Geschichte des Tages', 'Entdecken Sie eine Person anhand ihrer Geschichten und Notizen.', 'Weiterlesen', 'Verwandtschaft mit mir', 'Aus den Notizen'],
-            'es' => ['Historia del día', 'Descubre a una persona a través de sus historias y notas.', 'Seguir leyendo', 'Ver mi parentesco', 'De las notas'],
-            'it' => ['Storia del giorno', 'Scopri una persona attraverso le sue storie e note.', 'Continua a leggere', 'Vedi la parentela', 'Dalle note'],
-            'nl' => ['Verhaal van de dag', 'Ontdek een persoon via verhalen en notities.', 'Lees verder', 'Bekijk mijn verwantschap', 'Uit de notities'],
+            'fr' => ['Histoire du jour', 'Découvrez une personne à travers ses histoires et ses notes.', 'Lire la suite', 'Voir mon lien de parenté', 'Extrait des notes', 'Découvrir une autre personne'],
+            'de' => ['Geschichte des Tages', 'Entdecken Sie eine Person anhand ihrer Geschichten und Notizen.', 'Weiterlesen', 'Verwandtschaft mit mir', 'Aus den Notizen', 'Weitere Person entdecken'],
+            'es' => ['Historia del día', 'Descubre a una persona a través de sus historias y notas.', 'Seguir leyendo', 'Ver mi parentesco', 'De las notas', 'Descubrir otra persona'],
+            'it' => ['Storia del giorno', 'Scopri una persona attraverso le sue storie e note.', 'Continua a leggere', 'Vedi la parentela', 'Dalle note', 'Scopri un’altra persona'],
+            'nl' => ['Verhaal van de dag', 'Ontdek een persoon via verhalen en notities.', 'Lees verder', 'Bekijk mijn verwantschap', 'Uit de notities', 'Ontdek iemand anders'],
             default => [],
         };
         return $labels ? array_combine($keys, $labels) : [];
@@ -37,7 +37,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     public function description(): string { return I18N::translate('Discover a person through their stories and notes.'); }
     public function isUserBlock(): bool { return true; }
     public function isTreeBlock(): bool { return true; }
-    public function loadAjax(): bool { return true; }
+    public function loadAjax(): bool { return false; }
 
     private function plainText(string $html): string
     {
@@ -118,14 +118,14 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
         try {
-            return $this->renderStory($tree, intdiv(time(), 86400));
+            return $this->renderStory($tree, intdiv(time(), 86400), $block_id, $_GET);
         } catch (\Throwable $error) {
             error_log('Story of the Day: block unavailable (' . get_class($error) . ')');
             return '';
         }
     }
 
-    private function renderStory(Tree $tree, int $day): string
+    private function renderStory(Tree $tree, int $day, int $blockId = 0, array $query = []): string
     {
         $modules = Registry::container()->get(ModuleService::class);
         $tabs = $modules->findByComponent(ModuleTabInterface::class, $tree, Auth::user());
@@ -189,10 +189,18 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         if (!$eligible) {
             return '';
         }
-        [$person, $items] = $eligible[$day % count($eligible)];
-        [$title, $text, $url, $storyId] = $items[intdiv($day, count($eligible)) % count($items)];
+        $key = 'story_next_' . $blockId;
+        $anchor = 'story-of-the-day-' . $blockId;
+        $offset = 0;
+        $cursor = $query[$key] ?? '';
+        if (is_string($cursor) && preg_match('/^(\d+)-(\d+)$/D', $cursor, $parts) && $parts[1] === (string) $day && (int) $parts[2] < count($eligible)) {
+            $offset = (int) $parts[2];
+        }
+        $selectionDay = $day + $offset;
+        [$person, $items] = $eligible[$selectionDay % count($eligible)];
+        [$title, $text, $url, $storyId] = $items[intdiv($selectionDay, count($eligible)) % count($items)];
         if ($storyId !== null) {
-            [$title, $text] = $this->storyPassage($title, $this->getBlockSetting($storyId, 'story_body'), intdiv(intdiv($day, count($eligible)), count($items)));
+            [$title, $text] = $this->storyPassage($title, $this->getBlockSetting($storyId, 'story_body'), intdiv(intdiv($selectionDay, count($eligible)), count($items)));
         }
         $words = explode(' ', $text);
         $excerpt = implode(' ', array_slice($words, 0, 45));
@@ -232,7 +240,12 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 $links .= ' · <a href="' . e($link) . '">' . e(I18N::translate('Relationship to me')) . '</a>';
             }
         }
-        return '<article class="card mb-3"><div class="card-body p-4"><small>' . e($this->title())
+        if ($offset + 1 < count($eligible)) {
+            $query[$key] = $day . '-' . ($offset + 1);
+            $nextUrl = '?' . http_build_query($query) . '#' . $anchor;
+            $links .= ' · <a class="small" href="' . e($nextUrl) . '">' . e(I18N::translate('Discover another')) . '</a>';
+        }
+        return '<article id="' . $anchor . '" class="card mb-3"><div class="card-body p-4"><small>' . e($this->title())
             . '</small><h2 class="mt-2">' . $person->fullName()
             . '</h2><h3 class="h5">' . e($title) . '</h3><p class="lead clearfix">' . $photo . e($excerpt)
             . '</p>' . $links . '</div></article>';
