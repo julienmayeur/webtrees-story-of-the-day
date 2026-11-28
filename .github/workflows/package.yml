@@ -1,8 +1,5 @@
 name: Package webtrees release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/package.yml']
   release:
     types: [published]
 permissions:
@@ -12,15 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.release.tag_name || 'v1.0.1' }}
       - name: Attach installable module
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name || 'v1.0.1' }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           archive="story-of-the-day_${TAG}.zip"
-          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$archive"; then exit 0; fi
           git archive --format=zip --prefix=histoire-du-jour/ -o "$archive" HEAD module.php composer.json README.md
           unzip -t "$archive"
           gh release upload "$TAG" "$archive"
