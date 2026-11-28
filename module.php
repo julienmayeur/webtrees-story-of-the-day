@@ -45,6 +45,32 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     }
 
+    private function storyPassage(string $title, string $html, int $turn): array
+    {
+        $fallback = [$title, $this->plainText($html)];
+        if (!preg_match('/<h[1-6]\b/i', $html) || !class_exists(\DOMDocument::class)) {
+            return $fallback;
+        }
+        $doc = new \DOMDocument();
+        if (!$doc->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            return $fallback;
+        }
+        $xpath = new \DOMXPath($doc);
+        $nodes = $xpath->query('//*[self::p or self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6][not(ancestor::figure or ancestor::table or ancestor::blockquote)]');
+        $passages = [];
+        $heading = $title;
+        foreach ($nodes as $node) {
+            $text = $this->plainText($doc->saveHTML($node));
+            if ($node->nodeName !== 'p') {
+                $heading = $text;
+            } elseif ($heading !== '' && $text !== '') {
+                $passages[] = [$heading, $text];
+                $heading = '';
+            }
+        }
+        return $passages ? $passages[$turn % count($passages)] : $fallback;
+    }
+
     private function thumbnail(?\Fisharebest\Webtrees\MediaFile $file): string
     {
         if (!$file || !$file->media()->canShow() || $file->isExternal() || !$file->isImage() || !$file->fileExists()) {
@@ -166,6 +192,9 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         $day = intdiv(time(), 86400);
         [$person, $items] = $eligible[$day % count($eligible)];
         [$title, $text, $url, $storyId] = $items[intdiv($day, count($eligible)) % count($items)];
+        if ($storyId !== null) {
+            [$title, $text] = $this->storyPassage($title, $this->getBlockSetting($storyId, 'story_body'), intdiv(intdiv($day, count($eligible)), count($items)));
+        }
         $words = explode(' ', $text);
         $excerpt = implode(' ', array_slice($words, 0, 45));
         if (count($words) > 45 && !preg_match('/[.!?。！？][”»")]*$/u', $excerpt)) {
