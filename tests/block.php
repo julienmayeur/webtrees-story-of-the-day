@@ -63,4 +63,14 @@ namespace {
         throw new \RuntimeException('Unexpected image after portrait failure');
     }
     echo "Passed: an unreadable portrait preserves the excerpt and story link.\n";
+    $passage = new ReflectionMethod($module, 'storyPassage');
+    $memoir = '<p>Opening.</p><h2>École</h2><figure><p>Caption</p></figure><p>À Paris.</p><p>Later.</p>';
+    foreach ([['Memoir', 'Opening.'], ['École', 'À Paris.'], ['Memoir', 'Opening.']] as $turn => $expected) {
+        if ($passage->invoke($module, 'Memoir', $memoir, $turn) !== $expected) {
+            throw new RuntimeException('Unexpected section or paragraph on turn ' . $turn);
+        }
+    }
+    if ($passage->invoke($module, 'Memoir', '<p>First.</p><p>Second.</p>', 9) !== ['Memoir', 'First. Second.']) {
+        throw new RuntimeException('An unstructured story must keep its opening.');
+    }
 }
