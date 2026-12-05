@@ -6,7 +6,17 @@ Click the featured person’s name to open their individual record. Use **Read m
 
 ## Installation
 
-Tested on webtrees 2.2.6. Extract the module into `modules_v4/histoire-du-jour/` so that this folder contains `module.php`. Enable the module in the control panel, then add Story of the Day to your page layout.
+Tested on webtrees 2.2.6. Extract the module into `modules_v4/story-of-the-day/` so that this folder contains `module.php`. Enable the module in the control panel, then add Story of the Day to your page layout.
+
+### Moving an existing installation to the English folder
+
+If your module already lives in `modules_v4/story-of-the-day/`, update it in place. If you installed v1.2.1 or earlier in `modules_v4/histoire-du-jour/`, webtrees treats the new folder as a different module. For a one-time switch:
+
+1. Note the block positions and access settings, then remove the old block from each affected tree or personal page you manage.
+2. Move the old module folder outside `modules_v4/` as a backup. Install Story of the Day from Custom Module Manager once it offers v1.2.2 or later, or extract the v1.2.2 release ZIP into `modules_v4/`.
+3. Enable the new block, restore its access settings, and add it back to the same positions. Users who customized their own personal page may need to add it again.
+
+Your Stories and notes are stored by webtrees and need no migration.
 
 ## How it works
 
