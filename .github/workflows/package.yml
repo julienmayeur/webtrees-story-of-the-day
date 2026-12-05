@@ -15,6 +15,6 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           archive="story-of-the-day_${TAG}.zip"
-          git archive --format=zip --prefix=histoire-du-jour/ -o "$archive" HEAD module.php composer.json README.md
+          git archive --format=zip --prefix=story-of-the-day/ -o "$archive" HEAD module.php composer.json README.md
           unzip -t "$archive"
           gh release upload "$TAG" "$archive"
