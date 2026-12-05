@@ -15,3 +15,12 @@ jobs:
           coverage: none
       - run: php -l module.php
       - run: php tests/block.php
+      - name: Check the release archive layout
+        run: |
+          command=$(grep -F 'git archive --format=zip ' .github/workflows/package.yml)
+          bash -eu -c "$command"
+          unzip -t "$archive"
+          test "$(unzip -Z1 "$archive" | cut -d/ -f1 | sort -u)" = story-of-the-day
+          unzip -p "$archive" story-of-the-day/module.php | cmp - module.php
+        env:
+          archive: test-module.zip
