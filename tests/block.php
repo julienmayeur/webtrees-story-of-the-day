@@ -47,7 +47,7 @@ namespace Fisharebest\Webtrees {
         public function __construct(private string $id) {}
         public function canShow(): bool { return true; }
         public function fullName(): string { return $this->id === 'I1' ? 'Ada' : 'Ben'; }
-        public function url(): string { return '/ada'; }
+        public function url(): string { return $this->id === 'I1' ? '/ada' : '/ben'; }
         public function facts(array $tags): array { return [new NoteFact()]; }
         public function findHighlightedMediaFile(): never { throw new \RuntimeException('Unreadable portrait'); }
     }
@@ -85,7 +85,7 @@ namespace {
     $render = new ReflectionMethod($module, 'renderStory');
     foreach ([['Ada', 'Memoir'], ['Ben', 'From the notes'], ['Ada', 'From the notes'], ['Ben', 'From the notes'], ['Ada', 'Memoir']] as $day => [$name, $title]) {
         $card = $render->invoke($module, new \Fisharebest\Webtrees\Tree(), $day);
-        if (!str_contains($card, '>' . $name . '</h2>') || !str_contains($card, '>' . $title . '</h3>')) {
+        if (!str_contains($card, '<a href="/' . strtolower($name) . '">' . $name . '</a></h2>') || !str_contains($card, '>' . $title . '</h3>')) {
             throw new RuntimeException('Unexpected person or text on day ' . $day);
         }
     }
@@ -93,11 +93,11 @@ namespace {
     $today = $render->invoke($module, $tree, 10, 7, ['route' => '/tree/example']);
     $next = $render->invoke($module, $tree, 10, 7, ['story_next_7' => '10-1']);
     if (!str_contains($today, '?route=%2Ftree%2Fexample&amp;story_next_7=10-1#story-of-the-day-7')
-        || !str_contains($next, '>Ben</h2>') || str_contains($next, '>Discover another<')) {
+        || !str_contains($next, '>Ben</a></h2>') || str_contains($next, '>Discover another<')) {
         throw new RuntimeException('Discovery must preserve the route and stop at the last person.');
     }
     foreach (['9-1', '10-2', ['bad']] as $invalid) {
-        if (!str_contains($render->invoke($module, $tree, 10, 7, ['story_next_7' => $invalid]), '>Ada</h2>')) {
+        if (!str_contains($render->invoke($module, $tree, 10, 7, ['story_next_7' => $invalid]), '>Ada</a></h2>')) {
             throw new RuntimeException('Invalid or expired discovery cursor.');
         }
     }

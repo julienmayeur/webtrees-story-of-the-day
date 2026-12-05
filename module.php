@@ -246,8 +246,8 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             $links .= ' · <a class="small" href="' . e($nextUrl) . '">' . e(I18N::translate('Discover another')) . '</a>';
         }
         return '<article id="' . $anchor . '" class="card mb-3"><div class="card-body p-4"><small>' . e($this->title())
-            . '</small><h2 class="mt-2">' . $person->fullName()
-            . '</h2><h3 class="h5">' . e($title) . '</h3><p class="lead clearfix">' . $photo . e($excerpt)
+            . '</small><h2 class="mt-2"><a href="' . e($person->url()) . '">' . $person->fullName()
+            . '</a></h2><h3 class="h5">' . e($title) . '</h3><p class="lead clearfix">' . $photo . e($excerpt)
             . '</p>' . $links . '</div></article>';
     }
 };
